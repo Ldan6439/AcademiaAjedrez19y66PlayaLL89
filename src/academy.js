@@ -120,10 +120,20 @@ function renderExercise() {
       else { currentIndex++; renderExercise(); }
     });
     form.append(next);
+    if(data.awaitingReview) { currentEvaluation=data.evaluation; renderPendingReview(); return; }
     if(data.completed) currentEvaluation=data.evaluation;
   });
   card.append(form);
   view.append(card);
+}
+function renderPendingReview() {
+  const view=$('#exercise-stage')||$('#topic-view'); view.replaceChildren();
+  const box=node('section','panel result-panel');
+  box.append(node('span','eyebrow','Respuestas enviadas'),node('h2','','Pendiente de revisión'));
+  box.append(node('p','','Has terminado de responder los ejercicios de este tema. Algunas respuestas necesitan revisión del administrador antes de calcular la nota final.'));
+  const btn=node('button','btn','Actualizar estado');
+  btn.addEventListener('click',()=>openTopic(currentTopic));
+  box.append(btn); view.append(box);
 }
 function renderTopicFinish(evaluation=currentEvaluation) {
   const view=$('#exercise-stage')||$('#topic-view'); view.replaceChildren();
@@ -163,10 +173,15 @@ async function openTopic(topic) {
   const {data:startData,error:startError}=await supabase.functions.invoke('topic-exercise',{body:{action:'start',lesson_id:topic.id}});
   if(startError||startData?.error){view.append(node('p','auth-message error',startData?.error||startError.message));return;}
   currentEvaluation=startData.evaluation;
+  if(startData.alreadyPassed){renderTopicFinish(currentEvaluation);return;}
   const {data:attempts}=await supabase.from('exercise_attempts').select('exercise_id').eq('topic_evaluation_id',currentEvaluation.id);
   attempts?.forEach(a=>answeredIds.add(a.exercise_id));
   currentExercises=allExercises.filter(e=>!answeredIds.has(e.id));
-  if(!currentExercises.length){renderTopicFinish(currentEvaluation);return;}
+  if(!currentExercises.length){
+    if(currentEvaluation.status==='in_progress') renderPendingReview();
+    else renderTopicFinish(currentEvaluation);
+    return;
+  }
   view.append(node('p','muted',`La evaluación exige resolver los ${allExercises.length} ejercicios. Para aprobar necesitas al menos el 70 %.`));
   renderExercise();
 }
@@ -216,6 +231,35 @@ async function loadAdminReports() {
     table.append(row);
   });
   box.append(table);
+
+  const {data:pending,error:pendingError}=await supabase.from('exercise_attempts')
+    .select('id,user_id,exercise_id,topic_evaluation_id,submitted_answer')
+    .is('is_correct',null).limit(100);
+  const reviewBox=node('section','review-queue');
+  reviewBox.append(node('h3','','Respuestas pendientes de revisión'));
+  if(pendingError) reviewBox.append(node('p','auth-message error',pendingError.message));
+  else if(!pending?.length) reviewBox.append(node('p','muted','No hay respuestas pendientes.'));
+  else {
+    const pids=[...new Set(pending.map(x=>x.user_id))], eids=[...new Set(pending.map(x=>x.exercise_id))];
+    const [{data:reviewProfiles},{data:reviewExercises}]=await Promise.all([
+      supabase.from('profiles').select('user_id,display_name').in('user_id',pids),
+      supabase.from('exercises').select('id,title').in('id',eids)
+    ]);
+    const pn=new Map((reviewProfiles||[]).map(x=>[x.user_id,x.display_name]));
+    const en=new Map((reviewExercises||[]).map(x=>[x.id,x.title]));
+    pending.forEach(item=>{
+      const row=node('div','review-row');
+      row.append(node('strong','',pn.get(item.user_id)||item.user_id.slice(0,8)));
+      row.append(node('span','',en.get(item.exercise_id)||'Ejercicio'));
+      row.append(node('small','',JSON.stringify(item.submitted_answer)));
+      const yes=node('button','btn','Correcta'); yes.type='button';
+      const no=node('button','btn','Incorrecta'); no.type='button';
+      yes.addEventListener('click',async()=>{yes.disabled=true;const {error}=await supabase.functions.invoke('topic-exercise',{body:{action:'review',attempt_id:item.id,correct:true}});if(error){notice('#import-status',error.message,'error');yes.disabled=false;}else await loadAdminReports();});
+      no.addEventListener('click',async()=>{no.disabled=true;const {error}=await supabase.functions.invoke('topic-exercise',{body:{action:'review',attempt_id:item.id,correct:false}});if(error){notice('#import-status',error.message,'error');no.disabled=false;}else await loadAdminReports();});
+      row.append(yes,no); reviewBox.append(row);
+    });
+  }
+  box.append(reviewBox);
 }
 export async function initAcademy(client,user,admin) {
   supabase=client; currentUser=user; isAdmin=admin;
