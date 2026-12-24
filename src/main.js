@@ -10,7 +10,7 @@ const supabase=createClient(
     persistSession:true,
     autoRefreshToken:true,
     detectSessionInUrl:true,
-    storageKey:'academia-ajedrez-19-66-auth'
+    storage:window.localStorage
   }}
 );
 const authForms=document.querySelector('#auth-forms');
@@ -82,11 +82,12 @@ document.querySelector('#logout').addEventListener('click',async()=>{
   await queueSessionRender(null);
 });
 
-// Supabase restaura automáticamente la sesión guardada al recargar.
-supabase.auth.onAuthStateChange((_event,session)=>{
-  queueMicrotask(()=>queueSessionRender(session));
+// Una sola fuente de verdad para la sesión: INITIAL_SESSION se emite
+// cuando Supabase termina de restaurar el almacenamiento local. Evitamos
+// competir con getSession() y renderizar dos estados iniciales distintos.
+const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+  if(['INITIAL_SESSION','SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(event)){
+    queueMicrotask(()=>queueSessionRender(session));
+  }
 });
-supabase.auth.getSession().then(({data,error})=>{
-  if(error) authNotice('No se pudo recuperar la sesión guardada. Inicia sesión nuevamente.','error');
-  else queueSessionRender(data.session);
-});
+window.addEventListener('pagehide',()=>subscription.unsubscribe(),{once:true});
