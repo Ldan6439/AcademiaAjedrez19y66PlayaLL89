@@ -267,27 +267,54 @@ async function openTopic(topic) {
 async function loadCurriculum() {
   const nav=$('#curriculum-nav'); if(!nav)return;
   nav.replaceChildren(node('p','muted','Cargando temario…'));
-  let query=supabase.from('courses').select('*').order('sort_order');
-  if(!isAdmin) query=query.eq('is_published',true);
-  const {data:courses,error}=await query;
-  if(error){nav.replaceChildren(node('p','auth-message error',error.message));return;}
-  nav.replaceChildren();
-  if(!courses?.length){nav.append(node('p','muted','Todavía no hay cursos importados.'));return;}
-  for(const course of courses) {
-    const courseBox=node('section','course-group'); courseBox.append(node('h3','',course.title));
-    const {data:levels}=await supabase.from('levels').select('*').eq('course_id',course.id).order('sort_order');
-    for(const level of levels||[]) {
-      const details=node('details','level-group'); details.open=false;
-      details.append(node('summary','',level.title));
-      const {data:lessons}=await supabase.from('lessons').select('*').eq('level_id',level.id).order('sort_order');
-      (lessons||[]).forEach(topic=>{
-        const button=node('button','topic-link',topic.title);
-        button.type='button'; button.addEventListener('click',()=>openTopic(topic));
-        details.append(button);
-      });
-      courseBox.append(details);
+  try {
+    let query=supabase.from('courses').select('*').order('sort_order');
+    if(!isAdmin) query=query.eq('is_published',true);
+    const {data:courses,error:courseError}=await query;
+    if(courseError) throw courseError;
+    if(!courses?.length){nav.replaceChildren(node('p','muted','Todavía no hay cursos importados.'));return;}
+
+    const courseIds=courses.map(c=>c.id);
+    const {data:levels,error:levelError}=await supabase.from('levels').select('*').in('course_id',courseIds).order('sort_order');
+    if(levelError) throw levelError;
+    const levelIds=(levels||[]).map(l=>l.id);
+    let lessons=[];
+    if(levelIds.length) {
+      const {data,error}=await supabase.from('lessons').select('*').in('level_id',levelIds).order('sort_order');
+      if(error) throw error;
+      lessons=data||[];
     }
-    nav.append(courseBox);
+
+    const levelsByCourse=new Map();
+    for(const level of levels||[]) {
+      if(!levelsByCourse.has(level.course_id)) levelsByCourse.set(level.course_id,[]);
+      levelsByCourse.get(level.course_id).push(level);
+    }
+    const lessonsByLevel=new Map();
+    for(const lesson of lessons) {
+      if(!lessonsByLevel.has(lesson.level_id)) lessonsByLevel.set(lesson.level_id,[]);
+      lessonsByLevel.get(lesson.level_id).push(lesson);
+    }
+
+    nav.replaceChildren();
+    for(const course of courses) {
+      const courseBox=node('section','course-group');
+      courseBox.append(node('h3','',course.title));
+      for(const level of levelsByCourse.get(course.id)||[]) {
+        const details=node('details','level-group'); details.open=false;
+        details.append(node('summary','',level.title));
+        for(const topic of lessonsByLevel.get(level.id)||[]) {
+          const button=node('button','topic-link',topic.title);
+          button.type='button'; button.addEventListener('click',()=>openTopic(topic));
+          details.append(button);
+        }
+        courseBox.append(details);
+      }
+      nav.append(courseBox);
+    }
+  } catch(error) {
+    nav.replaceChildren(node('p','auth-message error','No se pudo cargar el temario: '+error.message));
+    throw error;
   }
 }
 async function loadAdminReports() {
@@ -361,5 +388,5 @@ export async function initAcademy(client,user,admin) {
     });
   }
   await loadCurriculum();
-  await loadAdminReports();
+  if(admin) loadAdminReports().catch(error=>notice('#import-status','No se pudieron cargar los informes: '+error.message,'error'));
 }
