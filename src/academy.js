@@ -87,7 +87,7 @@ function renderExercise() {
   const view=$('#exercise-stage')||$('#topic-view');
   view.replaceChildren();
   const ex=currentExercises[currentIndex];
-  if(!ex) { renderTopicFinish(); return; }
+  if(!ex) { if(currentEvaluation?.status==='in_progress') renderPendingReview(); else renderTopicFinish(); return; }
   const total=currentEvaluation?.total_exercises||currentExercises.length;
   const alreadyAnswered=total-currentExercises.length;
   const progress=node('p','eyebrow',`Ejercicio ${alreadyAnswered+currentIndex+1} de ${total}`);
@@ -128,7 +128,7 @@ function renderExercise() {
           try {
             const move=moveGame.move({from:selectedSquare,to:square,promotion:'q'});
             playedMoves.push(move.from+move.to+(move.promotion||''));
-            if(type==='move') entry.input.value=move.san;
+            if(type==='move') { entry.input.value=move.san; }
             if(type==='sequence') entry.input.value=playedMoves.join(' ');
             if(type==='game') entry.input.value=moveGame.fen();
             selectedSquare=null;
@@ -171,7 +171,7 @@ function renderExercise() {
     const raw=entry.input.value.trim();
     let answer={text:raw,choice:raw};
     if(type==='select-squares') answer={squares:raw.split(/[\s,;]+/).filter(Boolean)};
-    if(type==='move') answer={move:raw};
+    if(type==='move') answer={move:raw,uci:playedMoves.at(-1)||''};
     if(type==='sequence') answer={moves:raw.split(/[\s,;]+/).filter(Boolean)};
     if(type==='setup-position') answer={fen:raw};
     if(type==='game') answer={fen:moveGame?moveGame.fen():raw,moves:playedMoves};
@@ -182,9 +182,8 @@ function renderExercise() {
     result.textContent=data.feedback+(data.explanation?' '+data.explanation:'');
     result.className='auth-message '+(data.correct?'success':'error');
     submit.remove();
-    if(data.awaitingReview) { currentEvaluation=data.evaluation; renderPendingReview(); return; }
-    if(data.completed) currentEvaluation=data.evaluation;
-    const next=node('button','btn primary',data.completed?'Ver resultado':'Siguiente ejercicio');
+    currentEvaluation=data.evaluation || currentEvaluation;
+    const next=node('button','btn primary',data.completed?'Ver resultado':(currentIndex+1>=currentExercises.length?'Ver estado de revisión':'Siguiente ejercicio'));
     next.type='button'; next.addEventListener('click',()=>{
       if(data.completed) renderTopicFinish(data.evaluation);
       else { currentIndex++; renderExercise(); }
