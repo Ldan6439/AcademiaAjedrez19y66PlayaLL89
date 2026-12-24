@@ -248,11 +248,31 @@ function renderExercise() {
     if(type==='markers') answer={markers:raw.split(/[\s,;]+/).filter(Boolean).map(v=>({square:v.split(':')[0],mark:v.split(':')[1]||'+'}))};
     const {data,error}=await supabase.functions.invoke('topic-exercise',{body:{action:'submit',evaluation_id:currentEvaluation.id,exercise_id:ex.id,answer}});
     if(error||data?.error) { result.textContent=data?.error||error.message; result.className='auth-message error'; submit.disabled=false; return; }
-    answeredIds.add(ex.id);
     result.textContent=data.feedback+(data.explanation?' '+data.explanation:'');
     result.className='auth-message '+(data.correct?'success':'error');
-    submit.remove();
+    if(!data.correct && !data.skipped && !data.awaitingReview) {
+      submit.disabled=false;
+      let skip=form.querySelector('[data-skip-exercise]');
+      if(!skip) {
+        skip=node('button','btn','Pasar al siguiente ejercicio');
+        skip.type='button'; skip.dataset.skipExercise='true';
+        skip.addEventListener('click',async()=>{
+          skip.disabled=true; submit.disabled=true; result.textContent='Registrando ejercicio omitido…';
+          const {data:skipped,error:skipError}=await supabase.functions.invoke('topic-exercise',{body:{action:'submit',evaluation_id:currentEvaluation.id,exercise_id:ex.id,answer:{},skip:true}});
+          if(skipError||skipped?.error){result.textContent=skipped?.error||skipError.message;result.className='auth-message error';skip.disabled=false;submit.disabled=false;return;}
+          advanceExercise(skipped);
+        });
+        form.append(skip);
+      }
+      return;
+    }
+    advanceExercise(data);
+  });
+  function advanceExercise(data) {
+    answeredIds.add(ex.id);
     currentEvaluation=data.evaluation || currentEvaluation;
+    submit.remove();
+    form.querySelector('[data-skip-exercise]')?.remove();
     const next=node('button','btn primary',data.completed?'Ver resultado':(currentIndex+1>=currentExercises.length?'Ver estado de revisión':'Siguiente ejercicio'));
     next.type='button'; next.addEventListener('click',()=>{
       if(data.completed) renderTopicFinish(data.evaluation);
