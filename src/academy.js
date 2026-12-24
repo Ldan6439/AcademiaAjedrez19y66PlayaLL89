@@ -43,14 +43,24 @@ async function importCurriculum(pkg) {
   if(error) throw new Error('No se pudo publicar el curso: '+error.message);
   return pkg.sourceCounts;
 }
-function drawPosition(fen) {
+function drawPosition(fen,onSquare=null,selectedSquare=null,markers={},selectedSquares=[],targets=[]) {
   if(!fen) return null;
   try {
     const chess=new Chess(fen);
     const board=node('div','mini-board');
+    const files='abcdefgh';
     chess.board().forEach((rank,r)=>rank.forEach((piece,c)=>{
-      const sq=node('div','mini-square '+((r+c)%2?'dark':'light'),piece?PIECES[piece.color][piece.type]:'');
-      board.appendChild(sq);
+      const square=files[c]+(8-r);
+      const classes=['mini-square',(r+c)%2?'dark':'light'];
+      if(square===selectedSquare) classes.push('selected');
+      if(selectedSquares.includes(square)) classes.push('square-picked');
+      if(targets.includes(square)) classes.push('move-target');
+      const cell=node(onSquare?'button':'div',classes.join(' '));
+      if(onSquare) { cell.type='button'; cell.setAttribute('aria-label',square); cell.title=square; }
+      if(piece) cell.append(node('span','mini-piece',PIECES[piece.color][piece.type]));
+      if(markers[square]) { cell.dataset.marker=markers[square]; }
+      if(onSquare) cell.addEventListener('click',()=>onSquare(square));
+      board.appendChild(cell);
     }));
     return board;
   } catch { return node('p','muted','Posición FEN: '+fen); }
@@ -78,17 +88,72 @@ function renderExercise() {
   view.replaceChildren();
   const ex=currentExercises[currentIndex];
   if(!ex) { renderTopicFinish(); return; }
-  const progress=node('p','eyebrow',`Ejercicio ${(currentEvaluation?.total_exercises||currentExercises.length)-currentExercises.length+currentIndex+1} de ${currentEvaluation?.total_exercises||currentExercises.length}`);
+  const total=currentEvaluation?.total_exercises||currentExercises.length;
+  const alreadyAnswered=total-currentExercises.length;
+  const progress=node('p','eyebrow',`Ejercicio ${alreadyAnswered+currentIndex+1} de ${total}`);
   const card=node('section','exercise-card');
   card.append(progress,node('h3','',ex.title||'Ejercicio'));
   if(ex.instructions) card.append(node('p','exercise-prompt',ex.instructions));
-  if(ex.position_fen) {
-    const board=drawPosition(ex.position_fen);
-    if(board) card.append(board);
+
+  const form=node('form','answer-form');
+  const entry=makeAnswerInput(ex);
+  const type=ex.exercise_type;
+  const chosenSquares=[];
+  const markerState={};
+  let moveGame=null,selectedSquare=null,playedMoves=[];
+  try { if(ex.position_fen && ['move','sequence','game'].includes(type)) moveGame=new Chess(ex.position_fen); } catch {}
+  const interactive=['select-squares','markers','move','sequence','game'].includes(type);
+  let boardHost=null;
+  const updateMarkerInput=()=>{entry.input.value=Object.entries(markerState).map(([sq,mark])=>sq+':'+mark).join(' ');};
+  const redrawBoard=()=>{
+    if(!boardHost||!ex.position_fen)return;
+    const targets=moveGame&&selectedSquare?moveGame.moves({square:selectedSquare,verbose:true}).map(m=>m.to):[];
+    const board=drawPosition(moveGame?moveGame.fen():ex.position_fen,(square)=>{
+      if(type==='select-squares'){
+        const at=chosenSquares.indexOf(square);
+        if(at>=0) chosenSquares.splice(at,1); else chosenSquares.push(square);
+        entry.input.value=chosenSquares.join(' ');
+        redrawBoard(); return;
+      }
+      if(type==='markers'){
+        markerState[square]=markerState[square]==='+'?'-':markerState[square]==='-'?undefined:'+';
+        if(!markerState[square]) delete markerState[square];
+        updateMarkerInput(); redrawBoard(); return;
+      }
+      if(moveGame){
+        const piece=moveGame.get(square);
+        if(!selectedSquare){
+          if(piece&&piece.color===moveGame.turn()) selectedSquare=square;
+        } else {
+          try {
+            const move=moveGame.move({from:selectedSquare,to:square,promotion:'q'});
+            playedMoves.push(move.from+move.to+(move.promotion||''));
+            if(type==='move') entry.input.value=move.san;
+            if(type==='sequence') entry.input.value=playedMoves.join(' ');
+            if(type==='game') entry.input.value=moveGame.fen();
+            selectedSquare=null;
+          } catch {
+            selectedSquare=piece&&piece.color===moveGame.turn()?square:null;
+          }
+        }
+        redrawBoard();
+      }
+    },selectedSquare,markerState,chosenSquares,targets);
+    if(board) boardHost.replaceChildren(board);
+  };
+  if(ex.position_fen){
+    boardHost=node('div','exercise-board-host');
+    if(interactive) {
+      card.append(boardHost);
+      redrawBoard();
+    } else {
+      const board=drawPosition(ex.position_fen);
+      if(board) card.append(board);
+    }
   }
   const data=ex.exercise_data||{};
   if(data.sourceType==='Opción múltiple' && data.optionsCount) {
-    card.append(node('p','muted',`El archivo indica ${data.optionsCount} opciones, pero no incluye los textos de las alternativas. Por eso se conserva la pregunta y se solicita escribir la respuesta, sin inventar opciones.`));
+    card.append(node('p','muted',`El archivo indica ${data.optionsCount} opciones, pero no incluye los textos de las alternativas. Se conserva la pregunta y se solicita escribir la respuesta, sin inventar opciones.`));
   }
   if(data.hint) {
     const hint=node('details','exercise-hint'); hint.append(node('summary','','Pista'),node('p','',data.hint)); card.append(hint);
@@ -96,34 +161,35 @@ function renderExercise() {
   if(data.help) {
     const help=node('details','exercise-hint'); help.append(node('summary','','Ayuda'),node('p','',data.help)); card.append(help);
   }
-  const form=node('form','answer-form');
-  const entry=makeAnswerInput(ex);
   form.append(entry);
+  if(interactive && ['select-squares','markers'].includes(type)) form.append(node('p','muted',type==='select-squares'?'Toca las casillas en el tablero o escribe sus nombres.':'Toca las casillas para alternar entre segura (+), no segura (-) y sin marca.'));
+  if(['move','sequence','game'].includes(type) && moveGame) form.append(node('p','muted','Puedes resolverlo moviendo las piezas en el tablero. También puedes escribir la respuesta en el campo.'));
   const submit=node('button','btn primary','Comprobar respuesta'); submit.type='submit'; form.append(submit);
   const result=node('p','auth-message'); result.setAttribute('role','status'); form.append(result);
   form.addEventListener('submit',async ev=>{
     ev.preventDefault(); submit.disabled=true; result.textContent='Comprobando…';
     const raw=entry.input.value.trim();
     let answer={text:raw,choice:raw};
-    if(ex.exercise_type==='select-squares') answer={squares:raw.split(/[\s,;]+/).filter(Boolean)};
-    if(ex.exercise_type==='move') answer={move:raw};
-    if(ex.exercise_type==='sequence') answer={moves:raw.split(/[\s,;]+/).filter(Boolean)};
-    if(ex.exercise_type==='setup-position'||ex.exercise_type==='game') answer={fen:raw};
-    if(ex.exercise_type==='markers') answer={markers:raw.split(/[\\s,;]+/).filter(Boolean).map(v=>({square:v.split(':')[0],mark:v.split(':')[1]||'+'}))};
+    if(type==='select-squares') answer={squares:raw.split(/[\s,;]+/).filter(Boolean)};
+    if(type==='move') answer={move:raw};
+    if(type==='sequence') answer={moves:raw.split(/[\s,;]+/).filter(Boolean)};
+    if(type==='setup-position') answer={fen:raw};
+    if(type==='game') answer={fen:moveGame?moveGame.fen():raw,moves:playedMoves};
+    if(type==='markers') answer={markers:raw.split(/[\s,;]+/).filter(Boolean).map(v=>({square:v.split(':')[0],mark:v.split(':')[1]||'+'}))};
     const {data,error}=await supabase.functions.invoke('topic-exercise',{body:{action:'submit',evaluation_id:currentEvaluation.id,exercise_id:ex.id,answer}});
     if(error||data?.error) { result.textContent=data?.error||error.message; result.className='auth-message error'; submit.disabled=false; return; }
     answeredIds.add(ex.id);
     result.textContent=data.feedback+(data.explanation?' '+data.explanation:'');
     result.className='auth-message '+(data.correct?'success':'error');
     submit.remove();
+    if(data.awaitingReview) { currentEvaluation=data.evaluation; renderPendingReview(); return; }
+    if(data.completed) currentEvaluation=data.evaluation;
     const next=node('button','btn primary',data.completed?'Ver resultado':'Siguiente ejercicio');
     next.type='button'; next.addEventListener('click',()=>{
       if(data.completed) renderTopicFinish(data.evaluation);
       else { currentIndex++; renderExercise(); }
     });
     form.append(next);
-    if(data.awaitingReview) { currentEvaluation=data.evaluation; renderPendingReview(); return; }
-    if(data.completed) currentEvaluation=data.evaluation;
   });
   card.append(form);
   view.append(card);
