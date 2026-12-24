@@ -31,7 +31,7 @@ async function readImportFile(file) {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 async function importCurriculum(pkg) {
-  if(pkg.format!=='academia-chess-tutor-import-v1') throw new Error('El archivo no es un paquete válido de Chess Tutor.');
+  if(pkg.format!=='academia-chess-tutor-import-v1') throw new Error('El archivo no es un paquete de contenido válido para la academia.');
   const course={...pkg.course,is_published:false};
   await chunksUpsert('courses',[course]);
   await chunksUpsert('levels',pkg.levels.map(x=>({...x,is_published:true})));
@@ -335,7 +335,7 @@ export async function initAcademy(client,user,admin) {
   if(admin) {
     $('#import-button')?.addEventListener('click',async()=>{
       const file=$('#import-file')?.files?.[0];
-      if(!file){notice('#import-status','Selecciona el paquete chess-tutor-import.json.gz.','error');return;}
+      if(!file){notice('#import-status','Selecciona el paquete de contenido de la academia.','error');return;}
       const btn=$('#import-button'); btn.disabled=true;
       try {
         notice('#import-status','Leyendo el paquete…');
