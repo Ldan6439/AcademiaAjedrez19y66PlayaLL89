@@ -1,64 +1,56 @@
 <!doctype html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#172b24">
-  <title>Academia de Ajedrez 19 y 66 Playa LL89</title>
-  <link rel="stylesheet" href="styles.css">
+  <meta name="description" content="Academia de Ajedrez 19 y 66 Playa LL89">
+  <title>Academia de Ajedrez | Tablero y análisis</title>
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="#" aria-label="Inicio">
-      <span class="brand-mark">♞</span>
-      <span><strong>ACADEMIA DE AJEDREZ</strong><small>19 y 66 Playa · LL89</small></span>
-    </a>
-    <nav aria-label="Navegación principal">
-      <a href="#cursos">Cursos</a><a href="#metodo">Método</a><a href="#acceso">Acceso</a>
-    </nav>
-    <button class="button button-outline" id="loginButton">Iniciar sesión</button>
+  <header class="app-header">
+    <div class="brand"><span class="brand-mark">♞</span><span><strong>ACADEMIA DE AJEDREZ</strong><small>19 y 66 Playa · LL89</small></span></div>
+    <span class="header-label">ENTRENAMIENTO Y ANÁLISIS</span>
   </header>
-
-  <main>
-    <section class="hero">
-      <div class="hero-copy">
-        <span class="eyebrow">APRENDE · PRACTICA · MEJORA</span>
-        <h1>Piensa mejor.<br><em>Juega mejor.</em></h1>
-        <p>Una academia para aprender ajedrez paso a paso, resolver ejercicios interactivos y medir tu progreso.</p>
-        <a class="button button-light" href="#cursos">Explorar lecciones <span>→</span></a>
-      </div>
-      <div class="hero-board" aria-label="Tablero ilustrativo de ajedrez">
-        <div class="chessboard" id="heroBoard"></div>
-        <div class="board-caption">CADA MOVIMIENTO ENSEÑA</div>
-      </div>
+  <main class="page">
+    <section class="intro">
+      <span class="eyebrow">LABORATORIO DE AJEDREZ</span>
+      <h1>Tablero interactivo</h1>
+      <p>Practica movimientos legales, carga posiciones y analiza con Stockfish. Esta es la base técnica del entorno de ejercicios.</p>
     </section>
-
-    <section class="section" id="cursos">
-      <div class="section-heading"><div><span class="eyebrow">RUTA DE APRENDIZAJE</span><h2>Tu próximo movimiento</h2></div><span class="muted">Contenido en preparación</span></div>
-      <div class="course-grid">
-        <article class="course-card"><span class="course-number">01</span><div class="course-icon">♙</div><h3>Fundamentos</h3><p>Conoce el tablero, las piezas y las reglas esenciales.</p><span class="tag">Nivel inicial</span></article>
-        <article class="course-card"><span class="course-number">02</span><div class="course-icon">♘</div><h3>Táctica</h3><p>Descubre ataques, defensas, combinaciones y patrones.</p><span class="tag">En desarrollo</span></article>
-        <article class="course-card"><span class="course-number">03</span><div class="course-icon">♕</div><h3>Estrategia</h3><p>Aprende a planificar y mejorar tus posiciones.</p><span class="tag">En desarrollo</span></article>
+    <section class="workspace">
+      <div class="panel board-panel">
+        <div class="board-toolbar"><strong>Tablero de entrenamiento</strong><span class="engine-status" id="engine-status">Iniciando motor…</span></div>
+        <div class="board" id="board" aria-label="Tablero de ajedrez"></div>
+        <div class="board-actions">
+          <button class="btn primary" id="new-game">Nueva partida</button>
+          <button class="btn" id="undo">Deshacer</button>
+          <button class="btn" id="flip">Girar tablero</button>
+        </div>
       </div>
+      <aside class="side-stack">
+        <section class="panel">
+          <h2>Posición y análisis</h2>
+          <div class="status" id="status" aria-live="polite">Juegan blancas.</div>
+          <div class="eval-grid">
+            <div class="metric"><span>Evaluación</span><strong id="evaluation">—</strong></div>
+            <div class="metric"><span>Mejor movimiento</span><strong id="best-move">—</strong></div>
+          </div>
+          <div class="analysis-actions">
+            <button class="btn primary" id="analyze">Analizar posición</button>
+            <button class="btn" id="load-fen">Cargar FEN</button>
+            <button class="btn" id="load-pgn">Cargar PGN</button>
+          </div>
+          <p class="notice">Stockfish funciona en un Web Worker para mantener la interfaz fluida. La versión ligera de un solo hilo está optimizada para funcionar también en móviles y no requiere cabeceras especiales del servidor.</p>
+        </section>
+        <section class="panel">
+          <h2>Movimientos</h2>
+          <div class="move-list" id="move-list"><p class="empty-note">Todavía no hay movimientos.</p></div>
+        </section>
+      </aside>
     </section>
-
-    <section class="practice" id="metodo">
-      <div><span class="eyebrow">ENTRENAMIENTO INTERACTIVO</span><h2>Aprender haciendo.</h2><p>Las lecciones combinarán explicaciones, posiciones de ajedrez y ejercicios de diferentes formatos.</p>
-        <ul><li>Resolver movimientos en el tablero</li><li>Escribir nombres de piezas y casillas</li><li>Seleccionar o colocar piezas</li><li>Completar secuencias y evaluaciones</li></ul>
-      </div>
-      <div class="exercise-preview">
-        <div class="preview-top"><span>VISTA PREVIA DEL EJERCICIO</span><span class="tag">Demostración</span></div>
-        <h3>¿Cómo se llama esta pieza?</h3>
-        <p>Escribe el nombre de la pieza que aparece en el tablero.</p>
-        <div class="piece-question">♞</div>
-        <form id="demoForm"><label for="answer">Tu respuesta</label><div class="answer-row"><input id="answer" autocomplete="off" placeholder="Nombre de la pieza"><button class="button button-dark" type="submit">Comprobar</button></div></form>
-        <p class="feedback" id="feedback" aria-live="polite"></p>
-      </div>
-    </section>
-
-    <section class="access" id="acceso"><span class="eyebrow">UN ESPACIO PARA CADA PERSONA</span><h2>Estudiantes y administración</h2><p>Los alumnos tendrán su propio recorrido y el administrador podrá crear lecciones, asignar evaluaciones y consultar resultados.</p><div class="access-pills"><span>Perfil del alumno</span><span>Progreso individual</span><span>Panel administrativo</span><span>Evaluaciones</span></div></section>
   </main>
-  <footer><span>♞ Academia de Ajedrez 19 y 66 Playa LL89</span><span>Plataforma educativa independiente · 2026</span></footer>
-  <script src="app.js"></script>
+  <footer class="site-footer"><span>Academia de Ajedrez 19 y 66 Playa LL89</span><span>Motor: Stockfish 19 · Reglas: chess.js</span></footer>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>
