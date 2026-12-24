@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js';
+import { createClient } from '@supabase/supabase-js';
 import './style.css';
 
 const game = new Chess();
@@ -183,3 +184,22 @@ $('#load-pgn').addEventListener('click', () => {
 
 renderAll();
 startEngine();
+
+const supabase=createClient('https://nscdpfmgceoknrkjcoic.supabase.co','sb_publishable_v4H4lOrYqDXKI3gbbmZprw_k5cYLF5c');
+const authForms=document.querySelector('#auth-forms'),authMessage=document.querySelector('#auth-message'),accountPanel=document.querySelector('#account-panel'),workspace=document.querySelector('#workspace');
+function authNotice(t,k=''){authMessage.textContent=t;authMessage.className='auth-message'+(k?' '+k:'');}
+async function renderAccount(session){
+ if(!session?.user){authForms.hidden=false;accountPanel.hidden=true;workspace.hidden=true;authNotice('Conéctate o crea una cuenta nueva.');return;}
+ const u=session.user,{data:member,error}=await supabase.from('admin_users').select('role').eq('user_id',u.id).maybeSingle();
+ if(error){authNotice('No se pudo consultar el perfil. Actualiza la página.','error');return;}
+ const admin=member?.role==='admin';authForms.hidden=true;accountPanel.hidden=false;workspace.hidden=false;
+ document.querySelector('#account-title').textContent=(u.user_metadata?.display_name||u.email)+(admin?' · Administrador':'');
+ document.querySelector('#account-description').textContent=admin?'Cuenta administradora activa. El registro de alumnos está habilitado.':'Cuenta de alumno activa.';
+ authNotice(admin?'Acceso de administración confirmado.':'Sesión iniciada correctamente.','success');
+ if(!window.__chessEngineStarted){window.__chessEngineStarted=true;startEngine();}
+}
+document.querySelector('#login-form').addEventListener('submit',async e=>{e.preventDefault();authNotice('Comprobando…');const {data,error}=await supabase.auth.signInWithPassword({email:document.querySelector('#login-email').value.trim(),password:document.querySelector('#login-password').value});if(error){authNotice(error.message,'error');return;}await renderAccount(data.session);});
+document.querySelector('#signup-form').addEventListener('submit',async e=>{e.preventDefault();const display_name=document.querySelector('#signup-name').value.trim(),email=document.querySelector('#signup-email').value.trim(),password=document.querySelector('#signup-password').value;if(password.length<8){authNotice('La contraseña debe tener al menos 8 caracteres.','error');return;}authNotice('Creando tu cuenta…');const {data,error}=await supabase.auth.signUp({email,password,options:{data:{display_name},emailRedirectTo:location.origin+location.pathname}});if(error){authNotice(error.message,'error');return;}if(data.session)await renderAccount(data.session);else{authNotice('Registro recibido. Revisa tu correo y confirma la dirección. Después vuelve e inicia sesión.','success');document.querySelector('#signup-form').reset();}});
+document.querySelector('#logout').addEventListener('click',async()=>{const {error}=await supabase.auth.signOut();if(error){authNotice(error.message,'error');return;}await renderAccount(null);});
+supabase.auth.onAuthStateChange((_e,session)=>{queueMicrotask(()=>renderAccount(session));});
+supabase.auth.getSession().then(({data,error})=>{if(error)authNotice('No se pudo recuperar la sesión.','error');else renderAccount(data.session);});
