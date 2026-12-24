@@ -16,8 +16,16 @@ function notice(target, message, kind='') {
 }
 async function chunksUpsert(table, rows, conflict='id') {
   for(let i=0;i<rows.length;i+=75) {
-    const {error}=await supabase.from(table).upsert(rows.slice(i,i+75),{onConflict:conflict});
-    if(error) throw new Error(table+': '+error.message);
+    const batch=rows.slice(i,i+75);
+    let result=await supabase.from(table).upsert(batch,{onConflict:conflict});
+    if(result.error && (result.error.code==='42501' || result.error.status===401 || result.error.status===403)) {
+      const {data,error:refreshError}=await supabase.auth.refreshSession();
+      if(refreshError || !data.session || data.session.user.id!==currentUser?.id) {
+        throw new Error(table+': se perdió la sesión de administrador durante la importación. Inicia sesión otra vez y reanuda la importación; los lotes ya guardados se conservarán.');
+      }
+      result=await supabase.from(table).upsert(batch,{onConflict:conflict});
+    }
+    if(result.error) throw new Error(table+': '+result.error.message);
   }
 }
 async function readImportFile(file) {
@@ -41,6 +49,11 @@ async function readImportFile(file) {
 }
 async function importCurriculum(pkg) {
   if(pkg.format!=='academia-chess-tutor-import-v1') throw new Error('El archivo no es un paquete de contenido válido para la academia.');
+  const {data:{session},error:sessionError}=await supabase.auth.getSession();
+  if(sessionError || !session || session.user.id!==currentUser?.id) throw new Error('La sesión de administrador no está disponible. Vuelve a iniciar sesión antes de importar.');
+  const {data:adminRow,error:adminError}=await supabase.from('admin_users').select('role').eq('user_id',session.user.id).maybeSingle();
+  if(adminError || adminRow?.role!=='admin') throw new Error('La base de datos no reconoce esta sesión como administradora. No se modificó el contenido.');
+
   const course={...pkg.course,is_published:false};
   await chunksUpsert('courses',[course]);
   await chunksUpsert('levels',pkg.levels.map(x=>({...x,is_published:true})));
