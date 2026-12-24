@@ -54,7 +54,7 @@ async function importCurriculum(pkg) {
   const {data:adminRow,error:adminError}=await supabase.from('admin_users').select('role').eq('user_id',session.user.id).maybeSingle();
   if(adminError || adminRow?.role!=='admin') throw new Error('La base de datos no reconoce esta sesión como administradora. No se modificó el contenido.');
 
-  const course={...pkg.course,is_published:false};
+  const course={...pkg.course,title:'Academia de Ajedrez 19 y 66 Playa LL89',description:'Programa progresivo de ajedrez con lecciones ilustradas, demostraciones en tablero y ejercicios interactivos.',is_published:false};
   await chunksUpsert('courses',[course]);
   await chunksUpsert('levels',pkg.levels.map(x=>({...x,is_published:true})));
   await chunksUpsert('lessons',pkg.lessons.map(x=>({...x,is_published:true})));
