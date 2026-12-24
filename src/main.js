@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js';
 import { createClient } from '@supabase/supabase-js';
 import './style.css';
+import { initAcademy } from './academy.js';
 
 const game = new Chess();
 const $ = (selector) => document.querySelector(selector);
@@ -15,6 +16,8 @@ let engine = null;
 let engineReady = false;
 let latestScore = null;
 let analysisTimer = null;
+let engineStarted = false;
+let academySessionKey = null;
 
 const symbols = {
   w: { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' },
@@ -115,6 +118,8 @@ function setStatus(text) { statusEl.textContent = text; }
 function renderAll() { renderBoard(); renderMoves(); renderStatus(); }
 
 function startEngine() {
+  if (engineStarted) return;
+  engineStarted = true;
   const workerUrl = new URL('engine/stockfish-19-lite-single.js', document.baseURI);
   try {
     engine = new Worker(workerUrl);
@@ -197,6 +202,8 @@ async function renderAccount(session){
  document.querySelector('#account-description').textContent=admin?'Cuenta administradora activa. El registro de alumnos está habilitado.':'Cuenta de alumno activa.';
  authNotice(admin?'Acceso de administración confirmado.':'Sesión iniciada correctamente.','success');
  if(!window.__chessEngineStarted){window.__chessEngineStarted=true;startEngine();}
+ const sessionKey=u.id+':'+admin;
+ if(academySessionKey!==sessionKey){academySessionKey=sessionKey;await initAcademy(supabase,u,admin);}
 }
 document.querySelector('#login-form').addEventListener('submit',async e=>{e.preventDefault();authNotice('Comprobando…');const {data,error}=await supabase.auth.signInWithPassword({email:document.querySelector('#login-email').value.trim(),password:document.querySelector('#login-password').value});if(error){authNotice(error.message,'error');return;}await renderAccount(data.session);});
 document.querySelector('#signup-form').addEventListener('submit',async e=>{e.preventDefault();const display_name=document.querySelector('#signup-name').value.trim(),email=document.querySelector('#signup-email').value.trim(),password=document.querySelector('#signup-password').value;if(password.length<8){authNotice('La contraseña debe tener al menos 8 caracteres.','error');return;}authNotice('Creando tu cuenta…');const {data,error}=await supabase.auth.signUp({email,password,options:{data:{display_name},emailRedirectTo:location.origin+location.pathname}});if(error){authNotice(error.message,'error');return;}if(data.session)await renderAccount(data.session);else{authNotice('Registro recibido. Revisa tu correo y confirma la dirección. Después vuelve e inicia sesión.','success');document.querySelector('#signup-form').reset();}});
