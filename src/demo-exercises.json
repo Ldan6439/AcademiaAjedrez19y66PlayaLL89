@@ -1,0 +1,16 @@
+[
+  {
+    "id": "demo-piece-knight",
+    "course": "fundamentos",
+    "lesson": "identificar-piezas",
+    "title": "Identifica el caballo",
+    "instructions": "Escribe el nombre de la pieza representada.",
+    "type": "piece-name",
+    "piece": "n",
+    "acceptedAnswers": ["caballo", "knight"],
+    "explanation": "El caballo se mueve en forma de L y puede saltar sobre otras piezas.",
+    "points": 1,
+    "difficulty": 1,
+    "published": false
+  }
+]
