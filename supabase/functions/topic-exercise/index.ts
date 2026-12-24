@@ -60,8 +60,12 @@ function grade(type: string, key: Record<string, any>, answer: Record<string, an
     return { correct, feedback: correct ? "¡Correcto!" : "Las flechas no coinciden." };
   }
   if (type === "markers") {
-    const correct = sameSet(answer.squares || [], key.correctSquares || []);
-    return { correct, feedback: correct ? "¡Correcto!" : "Los marcadores no coinciden." };
+    const expected = key.correctMarkers || [];
+    const actual = answer.markers || [];
+    const canonical = (items: any[]) => items.map((v: any) => norm(v.square) + ":" + norm(v.mark)).sort();
+    const left = canonical(actual), right = canonical(expected);
+    const correct = left.length === right.length && left.every((v: string, i: number) => v === right[i]);
+    return { correct, feedback: correct ? "¡Marcadores correctos!" : "Revisa las casillas seguras (+) y no seguras (-)." };
   }
   return { correct: false, feedback: "Tipo de ejercicio sin validador." };
 }
