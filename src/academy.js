@@ -46,7 +46,10 @@ async function importCurriculum(pkg) {
   await chunksUpsert('levels',pkg.levels.map(x=>({...x,is_published:true})));
   await chunksUpsert('lessons',pkg.lessons.map(x=>({...x,is_published:true})));
   await chunksUpsert('theory_slides',pkg.theorySlides);
-  await chunksUpsert('exercises',pkg.exercises.map(x=>({...x,is_published:true})));
+  const sourceCounts=new Map();
+  for(const x of pkg.exercises) sourceCounts.set(String(x.source_id), (sourceCounts.get(String(x.source_id))||0)+1);
+  const exercises=pkg.exercises.map(x=>({...x,source_id:sourceCounts.get(String(x.source_id))>1 ? `${x.source_id}:${x.id}` : x.source_id,is_published:true}));
+  await chunksUpsert('exercises',exercises);
   await chunksUpsert('exercise_answer_keys',pkg.answerKeys,'exercise_id');
   const {error}=await supabase.from('courses').update({is_published:true}).eq('id',pkg.course.id);
   if(error) throw new Error('No se pudo publicar el curso: '+error.message);
