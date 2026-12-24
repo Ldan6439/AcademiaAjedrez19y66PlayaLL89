@@ -2,18 +2,31 @@ import { createClient } from '@supabase/supabase-js';
 import './style.css';
 import { initAcademy } from './academy.js';
 
-const supabase=createClient('https://nscdpfmgceoknrkjcoic.supabase.co','sb_publishable_v4H4lOrYqDXKI3gbbmZprw_k5cYLF5c');
+// La sesión se conserva en el almacenamiento local del navegador.
+const supabase=createClient(
+  'https://nscdpfmgceoknrkjcoic.supabase.co',
+  'sb_publishable_v4H4lOrYqDXKI3gbbmZprw_k5cYLF5c',
+  {auth:{
+    persistSession:true,
+    autoRefreshToken:true,
+    detectSessionInUrl:true,
+    storageKey:'academia-ajedrez-19-66-auth'
+  }}
+);
 const authForms=document.querySelector('#auth-forms');
 const authMessage=document.querySelector('#auth-message');
 const accountPanel=document.querySelector('#account-panel');
 const workspace=document.querySelector('#workspace');
 let academySessionKey=null;
+let renderQueue=Promise.resolve();
+let renderGeneration=0;
 
 function authNotice(message,kind=''){
   authMessage.textContent=message;
   authMessage.className='auth-message'+(kind?' '+kind:'');
 }
 async function renderAccount(session){
+  const generation=++renderGeneration;
   if(!session?.user){
     authForms.hidden=false; accountPanel.hidden=true; workspace.hidden=true;
     academySessionKey=null;
@@ -22,17 +35,24 @@ async function renderAccount(session){
   }
   const user=session.user;
   const {data:member,error}=await supabase.from('admin_users').select('role').eq('user_id',user.id).maybeSingle();
-  if(error){authNotice('No se pudo consultar el perfil. Actualiza la página.','error');return;}
+  if(generation!==renderGeneration)return;
+  if(error){authNotice('No se pudo consultar el perfil. Comprueba tu conexión e inténtalo de nuevo.','error');return;}
   const admin=member?.role==='admin';
   authForms.hidden=true; accountPanel.hidden=false; workspace.hidden=false;
   document.querySelector('#account-title').textContent=(user.user_metadata?.display_name||user.email)+(admin?' · Administrador':'');
-  document.querySelector('#account-description').textContent=admin?'Cuenta administradora activa. El registro de alumnos está habilitado.':'Cuenta de alumno activa.';
+  document.querySelector('#account-description').textContent=admin?'Cuenta administradora activa. Solo esta cuenta tiene permisos de administración.':'Cuenta de alumno activa.';
   authNotice(admin?'Acceso de administración confirmado.':'Sesión iniciada correctamente.','success');
   const sessionKey=user.id+':'+admin;
   if(academySessionKey!==sessionKey){
     academySessionKey=sessionKey;
     await initAcademy(supabase,user,admin);
   }
+}
+function queueSessionRender(session){
+  renderQueue=renderQueue.then(()=>renderAccount(session)).catch(error=>{
+    authNotice('No se pudo cargar la academia: '+error.message,'error');
+  });
+  return renderQueue;
 }
 document.querySelector('#login-form').addEventListener('submit',async event=>{
   event.preventDefault(); authNotice('Comprobando…');
@@ -41,7 +61,7 @@ document.querySelector('#login-form').addEventListener('submit',async event=>{
     password:document.querySelector('#login-password').value
   });
   if(error){authNotice(error.message,'error');return;}
-  await renderAccount(data.session);
+  await queueSessionRender(data.session);
 });
 document.querySelector('#signup-form').addEventListener('submit',async event=>{
   event.preventDefault();
@@ -52,16 +72,21 @@ document.querySelector('#signup-form').addEventListener('submit',async event=>{
   authNotice('Creando tu cuenta…');
   const {data,error}=await supabase.auth.signUp({email,password,options:{data:{display_name},emailRedirectTo:location.origin+location.pathname}});
   if(error){authNotice(error.message,'error');return;}
-  if(data.session) await renderAccount(data.session);
+  if(data.session) await queueSessionRender(data.session);
   else {authNotice('Registro recibido. Revisa tu correo y confirma la dirección. Después vuelve e inicia sesión.','success');document.querySelector('#signup-form').reset();}
 });
 document.querySelector('#logout').addEventListener('click',async()=>{
   const {error}=await supabase.auth.signOut();
   if(error){authNotice(error.message,'error');return;}
-  await renderAccount(null);
+  academySessionKey=null;
+  await queueSessionRender(null);
 });
-supabase.auth.onAuthStateChange((_event,session)=>{queueMicrotask(()=>renderAccount(session));});
+
+// Supabase restaura automáticamente la sesión guardada al recargar.
+supabase.auth.onAuthStateChange((_event,session)=>{
+  queueMicrotask(()=>queueSessionRender(session));
+});
 supabase.auth.getSession().then(({data,error})=>{
-  if(error) authNotice('No se pudo recuperar la sesión.','error');
-  else renderAccount(data.session);
+  if(error) authNotice('No se pudo recuperar la sesión guardada. Inicia sesión nuevamente.','error');
+  else queueSessionRender(data.session);
 });
