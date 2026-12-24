@@ -123,6 +123,15 @@ function renderExercise() {
   const form=node('form','answer-form');
   const entry=makeAnswerInput(ex);
   const type=ex.exercise_type;
+  const ctml=ex.exercise_data?.ctml;
+  const ctmlAll=ctmlWalk({children:ctml?.frames||[]},[]);
+  const sourceOptions=ctmlAll.filter(x=>x.tag==='options').flatMap(x=>(x.children||[]).filter(y=>y.tag==='option'));
+  if(type==='multiple-choice' && sourceOptions.length) {
+    const select=node('select','answer-input');
+    const empty=node('option',''); empty.value=''; empty.textContent='Selecciona una respuesta'; select.append(empty);
+    sourceOptions.forEach(x=>{const option=node('option','',x.text||''); option.value=x.text||''; select.append(option);});
+    select.required=true; entry.input.replaceWith(select); entry.input=select;
+  }
   const chosenSquares=[];
   const markerState={};
   let moveGame=null,selectedSquare=null,playedMoves=[];
@@ -196,14 +205,30 @@ function renderExercise() {
     }
   }
   const data=ex.exercise_data||{};
-  if(data.sourceType==='Opción múltiple' && data.optionsCount) {
-    card.append(node('p','muted',`El archivo indica ${data.optionsCount} opciones, pero no incluye los textos de las alternativas. Se conserva la pregunta y se solicita escribir la respuesta, sin inventar opciones.`));
+  if(ctml?.dialogue) {
+    const intro=node('details','exercise-hint'); intro.append(node('summary','','Instrucciones originales'),node('p','',ctml.dialogue)); card.append(intro);
+  }
+  if(data.sourceType==='Opción múltiple' && data.optionsCount && !sourceOptions.length) {
+    card.append(node('p','muted',`El archivo indica ${data.optionsCount} opciones, pero no se recuperaron sus alternativas.`));
   }
   if(data.hint) {
     const hint=node('details','exercise-hint'); hint.append(node('summary','','Pista'),node('p','',data.hint)); card.append(hint);
   }
   if(data.help) {
     const help=node('details','exercise-hint'); help.append(node('summary','','Ayuda'),node('p','',data.help)); card.append(help);
+  }
+  const sourceActionFrames=(action)=>ctmlAll.filter(x=>x.tag==='frame'&&x.attributes?.onbutton===action);
+  sourceActionFrames('hint').forEach(frame=>{
+    const detail=node('details','exercise-hint'); detail.append(node('summary','','Pista original de Chess Tutor')); renderCtmlBoardFrame(detail,frame); card.append(detail);
+  });
+  sourceActionFrames('help').forEach(frame=>{
+    const detail=node('details','exercise-hint'); detail.append(node('summary','','Ayuda original de Chess Tutor')); renderCtmlBoardFrame(detail,frame); card.append(detail);
+  });
+  sourceActionFrames('answer').forEach(frame=>{
+    const detail=node('details','exercise-hint'); detail.append(node('summary','','Ver solución original')); renderCtmlBoardFrame(detail,frame); card.append(detail);
+  });
+  if(ctmlAll.some(x=>x.tag==='board'&&x.attributes?.promotiongame==='true')) {
+    card.append(node('p','muted','Ejercicio original de coronación: al llegar a la última fila puedes elegir dama, torre, alfil o caballo.'));
   }
   form.append(entry);
   form.append(promotionHost);
