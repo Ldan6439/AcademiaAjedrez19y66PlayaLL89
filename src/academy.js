@@ -279,7 +279,7 @@ function renderExercise() {
       else { currentIndex++; renderExercise(); }
     });
     form.append(next);
-  });
+  }
   card.append(form);
   view.append(card);
 }
