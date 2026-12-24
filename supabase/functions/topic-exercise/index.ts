@@ -23,7 +23,7 @@ const sameBoard = (a: string, b: string) => {
 };
 
 function grade(type: string, key: Record<string, any>, answer: Record<string, any>) {
-  if (key.manualReview) return { correct: false, feedback: "Este ejercicio requiere revisión del administrador." };
+  if (key.manualReview) return { correct: null, feedback: "Respuesta recibida; queda pendiente de revisión del administrador." };
   if (["text", "piece-name", "square-name", "multiple-choice"].includes(type)) {
     const accepted = (key.acceptedAnswers || [key.answer]).filter((v: unknown) => v != null && String(v).trim());
     const correct = accepted.some((v: unknown) => norm(v) === norm(answer.text ?? answer.choice));
@@ -92,8 +92,9 @@ Deno.serve(async (req: Request) => {
     if (!lesson || !lesson.is_published) return reply({ error: "Tema no disponible." }, 404);
     const { count } = await db.from("exercises").select("id", { count: "exact", head: true }).eq("lesson_id", lesson_id).eq("is_published", true);
     if (!count) return reply({ error: "Este tema no tiene ejercicios publicados." }, 400);
-    const { data: existing } = await db.from("topic_evaluations").select("*").eq("user_id", userId).eq("lesson_id", lesson_id).eq("status", "in_progress").order("attempt_number", { ascending: false }).limit(1).maybeSingle();
-    if (existing) return reply({ evaluation: existing, total: count });
+    const { data: latest } = await db.from("topic_evaluations").select("*").eq("user_id", userId).eq("lesson_id", lesson_id).order("attempt_number", { ascending: false }).limit(1).maybeSingle();
+    if (latest?.status === "in_progress") return reply({ evaluation: latest, total: count });
+    if (latest?.status === "completed" && latest.passed) return reply({ evaluation: latest, total: count, alreadyPassed: true });
     const { count: prior } = await db.from("topic_evaluations").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("lesson_id", lesson_id);
     const { data: evaluation, error } = await db.from("topic_evaluations").insert({
       user_id: userId, lesson_id, attempt_number: (prior || 0) + 1,
@@ -119,14 +120,16 @@ Deno.serve(async (req: Request) => {
     const { error: insertError } = await db.from("exercise_attempts").insert({
       exercise_id, user_id: userId, topic_evaluation_id: evaluation_id,
       submitted_answer: answer, is_correct: result.correct,
-      score: result.correct ? 1 : 0, feedback: result.feedback, status: "submitted"
+      score: result.correct === null ? null : result.correct ? 1 : 0, feedback: result.feedback, status: "submitted"
     });
     if (insertError) return reply({ error: insertError.message }, 500);
     const { data: attempts, error: attemptsError } = await db.from("exercise_attempts").select("exercise_id,is_correct").eq("topic_evaluation_id", evaluation_id);
     if (attemptsError) return reply({ error: attemptsError.message }, 500);
     const answered = new Set((attempts || []).map((a: any) => a.exercise_id)).size;
     const correct = (attempts || []).filter((a: any) => a.is_correct).length;
-    const completed = answered >= evaluation.total_exercises;
+    const pending = (attempts || []).filter((a: any) => a.is_correct === null).length;
+    const completed = answered >= evaluation.total_exercises && pending === 0;
+    const awaitingReview = answered >= evaluation.total_exercises && pending > 0;
     const percentage = Math.round((correct / evaluation.total_exercises) * 10000) / 100;
     let updated = evaluation;
     if (completed) {
@@ -145,10 +148,46 @@ Deno.serve(async (req: Request) => {
     return reply({
       correct: result.correct, feedback: result.feedback,
       explanation: keyRow?.explanation || null,
-      answered, total: evaluation.total_exercises,
+      answered, total: evaluation.total_exercises, pendingReview: pending, awaitingReview,
       evaluation: updated, completed,
       passed: completed ? updated.passed : null
     });
+  }
+
+  if (body.action === "review") {
+    const { data: admin } = await db.from("admin_users").select("user_id").eq("user_id", userId).maybeSingle();
+    if (!admin) return reply({ error: "Solo el administrador puede revisar respuestas." }, 403);
+    const { attempt_id, correct } = body;
+    if (!attempt_id || typeof correct !== "boolean") return reply({ error: "Faltan datos de revisión." }, 400);
+    const { data: attempt } = await db.from("exercise_attempts").select("id,topic_evaluation_id").eq("id", attempt_id).maybeSingle();
+    if (!attempt) return reply({ error: "Respuesta no encontrada." }, 404);
+    const { error: reviewError } = await db.from("exercise_attempts").update({
+      is_correct: correct, score: correct ? 1 : 0,
+      status: "reviewed", reviewed_at: new Date().toISOString(),
+      feedback: correct ? "Respuesta validada por el administrador." : "Respuesta marcada incorrecta por el administrador."
+    }).eq("id", attempt_id);
+    if (reviewError) return reply({ error: reviewError.message }, 500);
+    const { data: evaluation } = await db.from("topic_evaluations").select("*").eq("id", attempt.topic_evaluation_id).maybeSingle();
+    if (!evaluation) return reply({ error: "Evaluación no encontrada." }, 404);
+    const { data: attempts } = await db.from("exercise_attempts").select("exercise_id,is_correct").eq("topic_evaluation_id", evaluation.id);
+    const answered = new Set((attempts || []).map((a: any) => a.exercise_id)).size;
+    const pending = (attempts || []).filter((a: any) => a.is_correct === null).length;
+    const correctCount = (attempts || []).filter((a: any) => a.is_correct === true).length;
+    const percentage = Math.round((correctCount / evaluation.total_exercises) * 10000) / 100;
+    let saved = evaluation;
+    if (answered >= evaluation.total_exercises && pending === 0) {
+      const { data } = await db.from("topic_evaluations").update({
+        correct_exercises: correctCount, percentage, passed: percentage >= 70,
+        status: "completed", completed_at: new Date().toISOString()
+      }).eq("id", evaluation.id).select("*").single();
+      if (data) saved = data;
+    } else {
+      const { data } = await db.from("topic_evaluations").update({
+        correct_exercises: correctCount, percentage
+      }).eq("id", evaluation.id).select("*").single();
+      if (data) saved = data;
+    }
+    return reply({ success: true, evaluation: saved, pendingReview: pending });
   }
 
   return reply({ error: "Acción no reconocida." }, 400);
