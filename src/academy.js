@@ -66,6 +66,7 @@ function makeAnswerInput(ex) {
   else if(type==='move') input.placeholder='Movimiento SAN o UCI (ej.: Rd6 o d4d6)';
   else if(type==='sequence') input.placeholder='Movimientos separados por espacios (ej.: c4c8 c8a8)';
   else if(type==='setup-position'||type==='game') input.placeholder='FEN de la posición final';
+  else if(type==='markers') input.placeholder='Casillas y signo: d6:+ d7:- b5:+';
   else if(type==='multiple-choice') input.placeholder='Escribe la opción elegida';
   else input.placeholder='Escribe tu respuesta';
   wrap.append(label,input);
@@ -108,6 +109,7 @@ function renderExercise() {
     if(ex.exercise_type==='move') answer={move:raw};
     if(ex.exercise_type==='sequence') answer={moves:raw.split(/[\s,;]+/).filter(Boolean)};
     if(ex.exercise_type==='setup-position'||ex.exercise_type==='game') answer={fen:raw};
+    if(ex.exercise_type==='markers') answer={markers:raw.split(/[\\s,;]+/).filter(Boolean).map(v=>({square:v.split(':')[0],mark:v.split(':')[1]||'+'}))};
     const {data,error}=await supabase.functions.invoke('topic-exercise',{body:{action:'submit',evaluation_id:currentEvaluation.id,exercise_id:ex.id,answer}});
     if(error||data?.error) { result.textContent=data?.error||error.message; result.className='auth-message error'; submit.disabled=false; return; }
     answeredIds.add(ex.id);
