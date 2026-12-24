@@ -39,3 +39,8 @@
 .report-row{display:grid;grid-template-columns:1fr 1.5fr 1fr auto;gap:10px;padding:10px;border-bottom:1px solid var(--line,#e0e5e1);align-items:center}
 .muted{color:var(--muted,#64736a)}
 @media(max-width:760px){.academy-layout{grid-template-columns:1fr}.curriculum-nav{max-height:360px}.report-row{grid-template-columns:1fr 1fr}.report-row small{grid-column:1/-1}}
+
+.review-queue{margin-top:18px;padding-top:14px;border-top:1px solid var(--line,#d7ded8)}
+.review-row{display:grid;grid-template-columns:1fr 1.3fr 1.5fr auto auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line,#e0e5e1)}
+.review-row small{overflow-wrap:anywhere;color:var(--muted,#64736a)}
+@media(max-width:760px){.review-row{grid-template-columns:1fr 1fr}.review-row small{grid-column:1/-1}}
