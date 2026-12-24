@@ -27,3 +27,18 @@ El motor se copia automáticamente desde el paquete npm a `public/engine` durant
 5. Panel de informes y evaluaciones.
 
 **Aislamiento:** este repositorio no utiliza ni modifica el repositorio o la base de datos de otros proyectos.
+
+
+## Chess Tutor 1 curriculum import
+The administrator can import the original curriculum from the academy workspace using the compressed package generated from the source workbook:
+- 2,062 exercise records
+- 609 theory slides
+- 33 lesson folders across the source steps
+- 386 folder/section topic nodes
+
+The import file is not committed to this public repository. It contains answer keys and must be uploaded only after signing in with the pre-authorized administrator account. Answer keys are stored in the protected `exercise_answer_keys` table and are never read by learner clients.
+
+The `topic-exercise` Supabase Edge Function validates answers server-side and records each topic assessment. A topic is passed at 70% or higher; below 70%, the learner must repeat the whole topic. Exercises whose original success condition is not represented sufficiently in the workbook are flagged for administrator review rather than guessed.
+
+## Deployment
+The GitHub Actions workflow `.github/workflows/deploy.yml` builds the Vite app and publishes `dist` to GitHub Pages after pushes to `main`.
