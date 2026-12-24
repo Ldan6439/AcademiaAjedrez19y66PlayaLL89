@@ -23,12 +23,21 @@ async function chunksUpsert(table, rows, conflict='id') {
 async function readImportFile(file) {
   const buffer=await file.arrayBuffer();
   let bytes=new Uint8Array(buffer);
-  if(file.name.endsWith('.gz')) {
-    if(!('DecompressionStream' in window)) throw new Error('Este navegador no admite la descompresión del paquete. Usa Chrome actualizado.');
-    const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-    bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+  const isGzip=bytes.length>=2 && bytes[0]===0x1f && bytes[1]===0x8b;
+  if(isGzip) {
+    if(!('DecompressionStream' in window)) throw new Error('Este navegador no admite la descompresión del paquete. Actualiza Chrome e inténtalo de nuevo.');
+    try {
+      const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+      bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+    } catch(err) {
+      throw new Error('No se pudo descomprimir el paquete. Vuelve a descargar chess-academy-content-import.json.gz y selecciónalo sin abrirlo ni extraerlo.');
+    }
   }
-  return JSON.parse(new TextDecoder().decode(bytes));
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch(err) {
+    throw new Error('El archivo seleccionado no contiene un paquete JSON válido. Selecciona directamente chess-academy-content-import.json.gz desde Descargas; no lo abras ni lo extraigas antes.');
+  }
 }
 async function importCurriculum(pkg) {
   if(pkg.format!=='academia-chess-tutor-import-v1') throw new Error('El archivo no es un paquete de contenido válido para la academia.');
