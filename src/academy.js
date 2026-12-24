@@ -129,7 +129,22 @@ function renderExercise() {
   try { if(ex.position_fen && ['move','sequence','game'].includes(type)) moveGame=new Chess(ex.position_fen); } catch {}
   const interactive=['select-squares','markers','move','sequence','game'].includes(type);
   let boardHost=null;
+  const promotionHost=node('div','promotion-choice');
   const updateMarkerInput=()=>{entry.input.value=Object.entries(markerState).map(([sq,mark])=>sq+':'+mark).join(' ');};
+  const finishBoardMove=(to,promotion=null)=>{
+    try {
+      const args={from:selectedSquare,to};
+      if(promotion) args.promotion=promotion;
+      const move=moveGame.move(args);
+      playedMoves.push(move.from+move.to+(move.promotion||''));
+      if(type==='move') entry.input.value=move.san;
+      if(type==='sequence') entry.input.value=playedMoves.join(' ');
+      if(type==='game') entry.input.value=moveGame.fen();
+      selectedSquare=null;
+      promotionHost.replaceChildren();
+      redrawBoard();
+    } catch {}
+  };
   const redrawBoard=()=>{
     if(!boardHost||!ex.position_fen)return;
     const targets=moveGame&&selectedSquare?moveGame.moves({square:selectedSquare,verbose:true}).map(m=>m.to):[];
@@ -150,16 +165,20 @@ function renderExercise() {
         if(!selectedSquare){
           if(piece&&piece.color===moveGame.turn()) selectedSquare=square;
         } else {
-          try {
-            const move=moveGame.move({from:selectedSquare,to:square,promotion:'q'});
-            playedMoves.push(move.from+move.to+(move.promotion||''));
-            if(type==='move') { entry.input.value=move.san; }
-            if(type==='sequence') entry.input.value=playedMoves.join(' ');
-            if(type==='game') entry.input.value=moveGame.fen();
-            selectedSquare=null;
-          } catch {
-            selectedSquare=piece&&piece.color===moveGame.turn()?square:null;
+          const legal=moveGame.moves({square:selectedSquare,verbose:true}).filter(m=>m.to===square);
+          const promotions=legal.filter(m=>m.promotion);
+          if(promotions.length) {
+            promotionHost.replaceChildren(node('p','muted','Elige la pieza para coronar:'));
+            [['q','Dama','♕'],['r','Torre','♖'],['b','Alfil','♗'],['n','Caballo','♘']].forEach(([code,label,symbol])=>{
+              const choice=node('button','btn',symbol+' '+label);
+              choice.type='button';
+              choice.addEventListener('click',()=>finishBoardMove(square,code));
+              promotionHost.append(choice);
+            });
+            return;
           }
+          if(legal.length) finishBoardMove(square);
+          else selectedSquare=piece&&piece.color===moveGame.turn()?square:null;
         }
         redrawBoard();
       }
@@ -187,6 +206,7 @@ function renderExercise() {
     const help=node('details','exercise-hint'); help.append(node('summary','','Ayuda'),node('p','',data.help)); card.append(help);
   }
   form.append(entry);
+  form.append(promotionHost);
   if(interactive && ['select-squares','markers'].includes(type)) form.append(node('p','muted',type==='select-squares'?'Toca las casillas en el tablero o escribe sus nombres.':'Toca las casillas para alternar entre segura (+), no segura (-) y sin marca.'));
   if(['move','sequence','game'].includes(type) && moveGame) form.append(node('p','muted','Puedes resolverlo moviendo las piezas en el tablero. También puedes escribir la respuesta en el campo.'));
   const submit=node('button','btn primary','Comprobar respuesta'); submit.type='submit'; form.append(submit);
