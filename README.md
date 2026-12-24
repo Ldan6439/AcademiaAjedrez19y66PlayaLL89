@@ -42,3 +42,7 @@ The `topic-exercise` Supabase Edge Function validates answers server-side and re
 
 ## Deployment
 The GitHub Actions workflow `.github/workflows/deploy.yml` builds the Vite app and publishes `dist` to GitHub Pages after pushes to `main`.
+
+
+## Known source-data limits
+The source workbook contains the correct answer for multiple-choice items and the number of choices, but not the text of the distractor options. The web exercise therefore asks learners to type the selected answer instead of fabricating choices. Some dynamic game and route conditions are not fully encoded as fixed answer keys in the workbook; these are sent to the administrator review queue and are not silently marked correct.
