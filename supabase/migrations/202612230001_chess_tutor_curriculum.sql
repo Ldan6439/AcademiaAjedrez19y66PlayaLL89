@@ -34,3 +34,5 @@ create index if not exists exercise_attempts_topic_eval_idx on public.exercise_a
 drop policy if exists "Students create own topic evaluations" on public.topic_evaluations;
 drop policy if exists "learners submit own attempts" on public.exercise_attempts;
 create policy "admins manage topic evaluations" on public.topic_evaluations for all to authenticated using ((select private.is_admin())) with check ((select private.is_admin()));
+
+create unique index if not exists exercise_attempts_one_per_topic_exercise_uidx on public.exercise_attempts(topic_evaluation_id,exercise_id) where topic_evaluation_id is not null;
