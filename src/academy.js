@@ -73,11 +73,11 @@ function makeAnswerInput(ex) {
   return wrap;
 }
 function renderExercise() {
-  const view=$('#topic-view');
+  const view=$('#exercise-stage')||$('#topic-view');
   view.replaceChildren();
   const ex=currentExercises[currentIndex];
   if(!ex) { renderTopicFinish(); return; }
-  const progress=node('p','eyebrow',`Ejercicio ${currentIndex+1+answeredIds.size} de ${currentEvaluation?.total_exercises||currentExercises.length}`);
+  const progress=node('p','eyebrow',`Ejercicio ${(currentEvaluation?.total_exercises||currentExercises.length)-currentExercises.length+currentIndex+1} de ${currentEvaluation?.total_exercises||currentExercises.length}`);
   const card=node('section','exercise-card');
   card.append(progress,node('h3','',ex.title||'Ejercicio'));
   if(ex.instructions) card.append(node('p','exercise-prompt',ex.instructions));
@@ -126,7 +126,7 @@ function renderExercise() {
   view.append(card);
 }
 function renderTopicFinish(evaluation=currentEvaluation) {
-  const view=$('#topic-view'); view.replaceChildren();
+  const view=$('#exercise-stage')||$('#topic-view'); view.replaceChildren();
   const passed=!!evaluation?.passed;
   const box=node('section','panel result-panel');
   box.append(node('span','eyebrow','Evaluación del tema'),node('h2','',passed?'Tema superado':'Debes repetir el tema'));
@@ -159,6 +159,7 @@ async function openTopic(topic) {
     view.append(theory);
   }
   if(!allExercises?.length){view.append(node('p','muted','Este apartado no tiene ejercicios publicados.'));return;}
+  const stage=node('section','exercise-stage'); stage.id='exercise-stage'; view.append(stage);
   const {data:startData,error:startError}=await supabase.functions.invoke('topic-exercise',{body:{action:'start',lesson_id:topic.id}});
   if(startError||startData?.error){view.append(node('p','auth-message error',startData?.error||startError.message));return;}
   currentEvaluation=startData.evaluation;
