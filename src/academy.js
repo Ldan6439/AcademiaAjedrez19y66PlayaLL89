@@ -77,7 +77,7 @@ function renderExercise() {
   view.replaceChildren();
   const ex=currentExercises[currentIndex];
   if(!ex) { renderTopicFinish(); return; }
-  const progress=node('p','eyebrow',`Ejercicio ${currentIndex+1} de ${currentExercises.length+answeredIds.size}`);
+  const progress=node('p','eyebrow',`Ejercicio ${currentIndex+1+answeredIds.size} de ${currentEvaluation?.total_exercises||currentExercises.length}`);
   const card=node('section','exercise-card');
   card.append(progress,node('h3','',ex.title||'Ejercicio'));
   if(ex.instructions) card.append(node('p','exercise-prompt',ex.instructions));
