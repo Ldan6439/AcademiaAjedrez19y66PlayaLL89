@@ -19,6 +19,7 @@ const accountPanel=document.querySelector('#account-panel');
 const workspace=document.querySelector('#workspace');
 let academySessionKey=null;
 let renderGeneration=0;
+let rendering=false;
 
 function authNotice(message,kind=''){
   authMessage.textContent=message;
@@ -43,7 +44,7 @@ async function renderAccount(session){
   authNotice('Acceso correcto. Cargando tu cuenta…');
   const result=await withTimeout(
     supabase.from('admin_users').select('role').eq('user_id',user.id).maybeSingle(),
-    'La sesión se inició, pero la consulta de permisos tardó demasiado. Recarga la página e inténtalo otra vez.'
+    'La consulta de permisos no respondió. La sesión sigue guardada; vuelve a cargar la página.'
   );
   if(generation!==renderGeneration)return;
   if(result.error){
@@ -58,8 +59,9 @@ async function renderAccount(session){
   if(academySessionKey!==sessionKey){
     academySessionKey=sessionKey;
     try{
-      await withTimeout(initAcademy(supabase,user,admin),'La cuenta se abrió, pero el temario tardó demasiado en cargar. Recarga la página para volver a intentarlo.',25000);
+      await withTimeout(initAcademy(supabase,user,admin),'La cuenta se abrió, pero el temario tardó demasiado en cargar.',25000);
     }catch(error){
+      academySessionKey=null;
       authNotice('Sesión iniciada. Error al cargar el contenido: '+error.message,'error');
       return;
     }
@@ -67,8 +69,11 @@ async function renderAccount(session){
   if(generation===renderGeneration) authNotice(admin?'Acceso de administración confirmado.':'Sesión iniciada correctamente.','success');
 }
 async function renderSafely(session){
+  if(rendering)return;
+  rendering=true;
   try{await renderAccount(session);}
   catch(error){authNotice('No se pudo completar el acceso: '+error.message,'error');}
+  finally{rendering=false;}
 }
 document.querySelector('#login-form').addEventListener('submit',async event=>{
   event.preventDefault();
@@ -108,11 +113,14 @@ document.querySelector('#logout').addEventListener('click',async()=>{
   }catch(error){authNotice(error.message,'error');}
 });
 
-// INITIAL_SESSION restaura la sesión guardada. El inicio de sesión manual
-// renderiza directamente para evitar dos procesos simultáneos.
-const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
-  if(['INITIAL_SESSION','SIGNED_OUT','USER_UPDATED'].includes(event)){
-    queueMicrotask(()=>renderSafely(session));
+// Restauramos la sesión fuera de onAuthStateChange. No hacemos consultas a
+// Supabase desde el callback de Auth, para evitar bloqueos del mutex de sesión.
+(async()=>{
+  try{
+    const {data,error}=await withTimeout(supabase.auth.getSession(),'No se pudo recuperar la sesión guardada. Recarga la página.');
+    if(error)throw error;
+    await renderSafely(data.session);
+  }catch(error){
+    authNotice('No se pudo recuperar la sesión: '+error.message,'error');
   }
-});
-window.addEventListener('pagehide',()=>subscription.unsubscribe(),{once:true});
+})();
