@@ -1,16 +1,45 @@
-<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#172b24"><title>Academia de Ajedrez | Acceso</title></head><body><header class="app-header"><div class="brand"><span class="brand-mark">♞</span><span><strong>ACADEMIA DE AJEDREZ</strong><small>19 y 66 Playa · LL89</small></span></div><span class="header-label">FORMACIÓN · EJERCICIOS · SEGUIMIENTO</span></header><main class="page"><section class="intro"><span class="eyebrow">ACADEMIA DE AJEDREZ</span><h1>Aprende, practica y progresa</h1><p>Inicia sesión o crea una cuenta para acceder a la academia.</p></section><section class="panel auth-panel"><div id="auth-forms" class="auth-grid"><form id="login-form" class="auth-form"><h2>Iniciar sesión</h2><label for="login-email">Correo electrónico</label><input id="login-email" type="email" autocomplete="email" required><label for="login-password">Contraseña</label><input id="login-password" type="password" autocomplete="current-password" minlength="8" required><button class="btn primary auth-submit">Entrar a la academia</button></form><form id="signup-form" class="auth-form"><h2>Crear cuenta de alumno</h2><label for="signup-name">Nombre</label><input id="signup-name" type="text" autocomplete="name" maxlength="80" required><label for="signup-email">Correo electrónico</label><input id="signup-email" type="email" autocomplete="email" required><label for="signup-password">Crear contraseña</label><input id="signup-password" type="password" autocomplete="new-password" minlength="8" required><button class="btn primary auth-submit">Registrarme</button></form></div><p id="auth-message" class="auth-message" role="status">Conéctate o crea una cuenta nueva.</p><div id="account-panel" class="account-panel" hidden><div><span class="eyebrow">SESIÓN ACTIVA</span><h2 id="account-title">Bienvenido</h2><p id="account-description"></p></div><button id="logout" class="btn" type="button">Cerrar sesión</button></div></section><section class="workspace" id="workspace" hidden>
-<section class="panel academy-panel">
-  <div class="academy-heading"><div><span class="eyebrow">ACADEMIA · CHESS TUTOR 1</span><h2>Temario y ejercicios</h2><p>Recorre los pasos, las carpetas de lecciones, la teoría y los ejercicios.</p></div></div>
-  <section id="admin-import" class="admin-import" hidden>
-    <h3>Importar contenido original</h3>
-    <p>Selecciona el paquete de importación preparado a partir del Excel de Chess Tutor. Las claves se guardan en la base de datos protegida, no en el repositorio público.</p>
-    <input id="import-file" type="file" accept=".gz,.json,application/gzip,application/json">
-    <button id="import-button" class="btn primary" type="button">Importar teoría y ejercicios</button>
-    <p id="import-status" class="auth-message" role="status">Aún no se ha importado el temario.</p>
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172b24">
+<title>Academia de Ajedrez | Acceso</title>
+</head>
+<body>
+<header class="app-header">
+  <div class="brand"><span class="brand-mark">♞</span><span><strong>ACADEMIA DE AJEDREZ</strong><small>19 y 66 Playa · LL89</small></span></div>
+  <span class="header-label">FORMACIÓN · EJERCICIOS · SEGUIMIENTO</span>
+</header>
+<main class="page">
+  <section class="intro"><span class="eyebrow">ACADEMIA DE AJEDREZ</span><h1>Aprende, practica y progresa</h1><p>Inicia sesión o crea una cuenta para acceder a la academia.</p></section>
+  <section class="panel auth-panel">
+    <div id="auth-forms" class="auth-grid">
+      <form id="login-form" class="auth-form"><h2>Iniciar sesión</h2><label for="login-email">Correo electrónico</label><input id="login-email" type="email" autocomplete="email" required><label for="login-password">Contraseña</label><input id="login-password" type="password" autocomplete="current-password" minlength="8" required><button class="btn primary auth-submit">Entrar a la academia</button></form>
+      <form id="signup-form" class="auth-form"><h2>Crear cuenta de alumno</h2><label for="signup-name">Nombre</label><input id="signup-name" type="text" autocomplete="name" maxlength="80" required><label for="signup-email">Correo electrónico</label><input id="signup-email" type="email" autocomplete="email" required><label for="signup-password">Crear contraseña</label><input id="signup-password" type="password" autocomplete="new-password" minlength="8" required><button class="btn primary auth-submit">Registrarme</button></form>
+    </div>
+    <p id="auth-message" class="auth-message" role="status">Conéctate o crea una cuenta nueva.</p>
+    <div id="account-panel" class="account-panel" hidden><div><span class="eyebrow">SESIÓN ACTIVA</span><h2 id="account-title">Bienvenido</h2><p id="account-description"></p></div><button id="logout" class="btn" type="button">Cerrar sesión</button></div>
   </section>
-  <div class="academy-layout">
-    <nav id="curriculum-nav" class="curriculum-nav" aria-label="Temario"></nav>
-    <section id="topic-view" class="topic-view"><p class="muted">Selecciona un tema para comenzar.</p></section>
-  </div>
-  <section id="admin-reports" class="admin-reports" hidden></section>
-</section><div class="panel board-panel"><div class="board-toolbar"><strong>Tablero de entrenamiento</strong><span class="engine-status" id="engine-status">Iniciando motor…</span></div><div class="board" id="board"></div><div class="board-actions"><button class="btn primary" id="new-game">Nueva partida</button><button class="btn" id="undo">Deshacer</button><button class="btn" id="flip">Girar tablero</button></div></div><aside class="side-stack"><section class="panel"><h2>Posición y análisis</h2><div class="status" id="status"></div><div class="eval-grid"><div class="metric"><span>Evaluación</span><strong id="evaluation">—</strong></div><div class="metric"><span>Mejor movimiento</span><strong id="best-move">—</strong></div></div><div class="analysis-actions"><button class="btn primary" id="analyze">Analizar posición</button><button class="btn" id="load-fen">Cargar FEN</button><button class="btn" id="load-pgn">Cargar PGN</button></div><p class="notice">Stockfish es complementario; no es necesario para resolver los ejercicios.</p></section><section class="panel"><h2>Movimientos</h2><div class="move-list" id="move-list"></div></section></aside></section></main><footer class="site-footer">Academia de Ajedrez 19 y 66 Playa LL89</footer><script type="module" src="./src/main.js"></script></body></html>
+  <section class="workspace" id="workspace" hidden>
+    <section class="panel academy-panel">
+      <div class="academy-heading"><div><span class="eyebrow">ACADEMIA · CHESS TUTOR 1</span><h2>Temario y ejercicios</h2><p>Recorre los pasos, las carpetas de lecciones, la teoría y los ejercicios.</p></div></div>
+      <section id="admin-import" class="admin-import" hidden>
+        <h3>Importar contenido original</h3>
+        <p>Selecciona el paquete de importación preparado a partir de los archivos de Chess Tutor. Incluye las lecciones, las pantallas explicativas y los ejercicios. Las claves de respuesta se guardan en la base de datos protegida, no en el repositorio público.</p>
+        <input id="import-file" type="file" accept=".gz,.json,application/gzip,application/json">
+        <button id="import-button" class="btn primary" type="button">Importar teoría y ejercicios</button>
+        <p id="import-status" class="auth-message" role="status">Aún no se ha importado el temario.</p>
+      </section>
+      <div class="academy-layout">
+        <nav id="curriculum-nav" class="curriculum-nav" aria-label="Temario"></nav>
+        <section id="topic-view" class="topic-view"><p class="muted">Selecciona un tema para comenzar.</p></section>
+      </div>
+      <section id="admin-reports" class="admin-reports" hidden></section>
+    </section>
+  </section>
+</main>
+<footer class="site-footer">Academia de Ajedrez 19 y 66 Playa LL89</footer>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
